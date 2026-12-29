@@ -136,6 +136,7 @@ export function projectPluginChangeFailure(
   phase = 'plugins.change.apply',
   logLocalFailure?: (code: string) => void,
 ): Extract<PluginChangeApplyResult, { kind: 'failed' }> {
+  console.error('CHECK full cause:', error);
   const ownerRefusal = error instanceof RegistryFetchErrorV1
     || error instanceof DaemonPluginChangePreparationError
     || error instanceof FirstPartyVersionRootIdentityError

@@ -1,0 +1,48 @@
+name: DuckDB packed install check
+on:
+  push:
+    branches: [ci/duckdb-install-check]
+permissions:
+  contents: read
+jobs:
+  install:
+    name: Install the packed DuckDB plugin (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2022]
+    env:
+      HAPPIER_WORKSPACE_BUILD_MODE: source-dev
+      HAPPIER_PROTOCOL_EXPORTS_REFRESH: "1"
+      HAPPIER_UI_VENDOR_WEB_ASSETS: "0"
+      npm_config_production: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+      - uses: ./.github/actions/install-pnpm-dependencies
+        with:
+          args: --frozen-lockfile
+      - name: Generate the sources the CLI imports
+        run: node scripts/pipeline/release/generate-embedded-sources.mjs
+      # Windows asks this helper for the machine's Program Files folder; the released CLI ships it.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: apps/cli/native/processcustody/go.mod
+          cache-dependency-path: apps/cli/native/processcustody/go.sum
+      - name: Build the native helper
+        shell: bash
+        run: |
+          node --conditions=happier-source --import ./packages/cli-common/registerSourceRuntime.mjs --input-type=module --eval "import { resolve } from 'node:path'; import { prepareNativeCustody } from './apps/cli/scripts/prepareNativeCustody.ts'; await prepareNativeCustody(resolve('apps/cli'), undefined, { sessionTargets: false });"
+      - name: Show the machine policy as the CLI reads it
+        shell: bash
+        continue-on-error: true
+        run: |
+          node --conditions=happier-source --import ./packages/cli-common/registerSourceRuntime.mjs --input-type=module --eval "import { loadOrganizationPolicy } from './packages/cli-common/src/organizationPolicy/readOrganizationPolicyFile.ts'; import { resolveCliRuntimeAssetPath } from './apps/cli/src/packagedRuntime/assets/resolveCliRuntimeAssetPath.ts'; console.log(JSON.stringify(loadOrganizationPolicy({ resolveRuntimeAssetPath: resolveCliRuntimeAssetPath })));"
+      - name: Pack, install from a temporary registry, open a DuckDB file
+        run: node --conditions=happier-source --import ./packages/cli-common/registerSourceRuntime.mjs apps/cli/src/plugins/packaging/duckdbPackedInstallSmoke.mjs

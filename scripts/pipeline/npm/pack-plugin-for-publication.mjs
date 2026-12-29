@@ -77,7 +77,7 @@ export async function packPluginForPublication({ repoRoot, pluginRoot, version, 
   const installed = await changes.decidePluginChange({
     pendingChangeId: requested.pendingChangeId, decision: 'installAndTrust',
   });
-  if (installed.kind !== 'committed') throw new Error(`Plugin temporary-host install rejected (${installed.kind}): ${installed.code ?? installed.message ?? ''}`);
+  if (installed.kind !== 'committed') throw new Error(`Plugin temporary-host install rejected (${installed.kind}): ${JSON.stringify(installed)}`);
   return packed;
 }
 
